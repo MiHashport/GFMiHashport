@@ -62,6 +62,8 @@ issues before opening the PR — CI still runs the full checks.
 - **New chat commands** need: parser case in `lib/commands.ts`, handler in `services/router.ts`, tests in `test/commands.test.ts`, and a line in `HELP_TEXT`.
 - **Never commit secrets.** `.env` files are gitignored; only `.env.example` files belong in the repo. If a change adds an env var, document it in the workspace's `.env.example` *and* the root `.env.example` map.
 - Default to **testnet** in all examples, tests, and defaults.
+- **Logging**: Use Fastify's structured logger (`app.log`). Avoid logging raw secrets (tokens, keys, passwords). Sensitive properties and headers (like `Authorization`, Stellar keys, and WhatsApp tokens) are automatically redacted in the logger configuration. Default log levels are `debug` in development and `info` in production, configurable via the `LOG_LEVEL` environment variable.
+
 
 ## Reporting issues
 
