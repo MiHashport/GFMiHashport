@@ -62,5 +62,31 @@ export function buildApp() {
   app.register(healthRoutes);
   app.register(webhookRoutes, { prefix: "/webhooks" });
 
+  app.setErrorHandler((error, request, reply) => {
+    request.log.error(error);
+
+    const err = error as {
+      statusCode?: number;
+      validation?: unknown;
+      name?: string;
+      message: string;
+    };
+    let statusCode = err.statusCode ?? 500;
+    if (err.validation || err.name === "ZodError") {
+      statusCode = 400;
+    }
+
+    let message = err.message;
+    if (statusCode === 500 && env.nodeEnv === "production") {
+      message = "Internal Server Error";
+    }
+
+    return reply.status(statusCode).send({ error: message });
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    return reply.status(404).send({ error: "Not Found" });
+  });
+
   return app;
 }
