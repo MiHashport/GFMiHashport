@@ -1,10 +1,48 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { env } from "../config/env.js";
 import { verifyWebhookSignature } from "../lib/signature.js";
 import { parseCommand } from "../lib/commands.js";
 import { sendText } from "../services/whatsapp.js";
 import { handleCommand } from "../services/router.js";
-import type { WhatsAppWebhookPayload } from "../types/index.js";
+
+const whatsappInboundMessageSchema = z.object({
+  from: z.string(),
+  id: z.string(),
+  timestamp: z.string(),
+  type: z.string(),
+  text: z
+    .object({
+      body: z.string(),
+    })
+    .optional(),
+});
+
+export const whatsappWebhookPayloadSchema = z.object({
+  object: z.string(),
+  entry: z
+    .array(
+      z.object({
+        id: z.string(),
+        changes: z
+          .array(
+            z.object({
+              field: z.string(),
+              value: z.object({
+                messaging_product: z.string(),
+                metadata: z.object({
+                  display_phone_number: z.string(),
+                  phone_number_id: z.string(),
+                }),
+                messages: z.array(whatsappInboundMessageSchema).optional(),
+              }),
+            }),
+          )
+          .optional(),
+      }),
+    )
+    .optional(),
+});
 
 /**
  * WhatsApp Cloud API webhook.
@@ -37,7 +75,8 @@ export async function webhookRoutes(app: FastifyInstance) {
       return reply.code(401).send({ error: "bad signature" });
     }
 
-    const payload = request.body as WhatsAppWebhookPayload;
+    const payload = whatsappWebhookPayloadSchema.parse(request.body);
+
     const messages =
       payload.entry?.flatMap(
         (entry) => entry.changes?.flatMap((change) => change.value.messages ?? []) ?? [],
